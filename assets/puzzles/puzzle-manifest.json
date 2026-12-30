@@ -1,0 +1,11 @@
+{
+  "count": 1,
+  "puzzles": [
+    {
+      "id": "loveu",
+      "filename": "loveu.jpg",
+      "title": "Loveu",
+      "src": "assets/puzzles/loveu.jpg"
+    }
+  ]
+}
