@@ -1,11 +1,17 @@
 {
-  "count": 1,
+  "count": 2,
   "puzzles": [
     {
       "id": "loveu",
       "filename": "loveu.jpg",
       "title": "Loveu",
       "src": "assets/puzzles/loveu.jpg"
+    },
+    {
+      "id": "loveeeeeeee",
+      "filename": "loveeeeeeee.jpg",
+      "title": "Love",
+      "src": "assets/puzzles/loveeeeeeee.jpg"
     }
   ]
 }
