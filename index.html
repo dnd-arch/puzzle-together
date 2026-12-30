@@ -1,0 +1,3129 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tabletop Puzzle</title>
+  <style>
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #2b1d14;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #f4eadc;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#table-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: grab;
+}
+
+#table-canvas:active {
+  cursor: grabbing;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+  z-index: 10;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* Tactile paper slip floating on the wooden table */
+.slip-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 30px 34px;
+  background: rgba(246, 238, 224, 0.94);
+  color: #2c2017;
+  border-radius: 3px;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.52),
+    0 3px 8px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(120, 90, 60, 0.14);
+  backdrop-filter: blur(2px);
+}
+
+.slip-fields input.hidden,
+.slip-link.hidden,
+.whisper-action.hidden,
+.hint-whisper.hidden {
+  display: none;
+}
+
+.top-back-btn {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(24, 17, 12, 0.52);
+  color: rgba(248, 238, 222, 0.9);
+  border: 1px solid rgba(255, 240, 215, 0.2);
+  border-radius: 50%;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  z-index: 25;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.top-back-btn:hover {
+  background: rgba(42, 30, 20, 0.78);
+}
+
+.top-back-btn.hidden {
+  display: none;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid rgba(110, 82, 56, 0.2);
+  padding-bottom: 10px;
+  width: 240px;
+  justify-content: center;
+}
+
+.mode-tab {
+  background: none;
+  border: none;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  letter-spacing: 0.06em;
+  color: rgba(60, 42, 28, 0.55);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.mode-tab:hover {
+  color: #3a2a1e;
+}
+
+.mode-tab.active {
+  color: #2c2017;
+  background: rgba(110, 82, 56, 0.12);
+}
+
+.entry-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.whisper-action {
+  pointer-events: auto;
+  background: none;
+  border: none;
+  color: rgba(242, 214, 158, 0.78);
+  font-family: inherit;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: 6px;
+  padding: 0;
+}
+
+.whisper-action:hover {
+  color: #f6dfab;
+}
+
+.hint-whisper {
+  position: fixed;
+  bottom: 14px;
+  right: 18px;
+  padding: 5px 12px;
+  background: rgba(26, 18, 12, 0.48);
+  color: rgba(248, 238, 222, 0.86);
+  border: 1px solid rgba(255, 242, 220, 0.18);
+  border-radius: 999px;
+  font-family: Georgia, serif;
+  font-size: 0.74rem;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  z-index: 6;
+  transition: opacity 0.3s ease, background 0.2s ease;
+}
+
+.hint-whisper:hover:not(:disabled) {
+  background: rgba(42, 30, 20, 0.7);
+}
+
+.hint-whisper:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.slip-title {
+  font-size: 1.25rem;
+  letter-spacing: 0.06em;
+  font-weight: 400;
+  color: #3a2a1e;
+}
+
+.slip-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 240px;
+}
+
+.slip-fields input {
+  width: 100%;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: #2c2017;
+  background: rgba(255, 252, 246, 0.9);
+  border: 1px solid rgba(110, 82, 56, 0.32);
+  border-radius: 2px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.slip-fields input:focus {
+  border-color: #7c5838;
+}
+
+.slip-action {
+  pointer-events: auto;
+  padding: 9px 26px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f7efe3;
+  background: #3d2c1f;
+  border: 1px solid rgba(255, 240, 220, 0.18);
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.slip-action:hover {
+  background: #4e3929;
+}
+
+.slip-action:active {
+  transform: translateY(1px);
+}
+
+.slip-action.waiting {
+  background: #6b5340;
+}
+
+/* Photographic prints resting on the table */
+.table-prints {
+  pointer-events: auto;
+  display: flex;
+  gap: 36px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 0 24px;
+}
+
+.print-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 12px 14px;
+  background: #f5eee2;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.32);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+}
+
+.print-card:nth-child(1) {
+  transform: rotate(-1.6deg);
+}
+
+.print-card:nth-child(2) {
+  transform: rotate(1.4deg);
+}
+
+.print-card:hover {
+  transform: rotate(0deg) translateY(-4px) scale(1.02);
+  box-shadow:
+    0 26px 54px rgba(0, 0, 0, 0.62),
+    0 4px 10px rgba(0, 0, 0, 0.34);
+}
+
+.print-card.selected {
+  outline-color: rgba(244, 214, 150, 0.85);
+}
+
+.print-card img {
+  width: 260px;
+  height: 174px;
+  object-fit: cover;
+  display: block;
+  border-radius: 1px;
+  background: #1f1712;
+}
+
+.print-caption {
+  margin-top: 10px;
+  font-family: Georgia, serif;
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  color: #3a2a1e;
+}
+
+.print-votes {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: flex;
+  gap: 5px;
+}
+
+.vote-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+.agree-strip {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.piece-density {
+  display: flex;
+  gap: 6px;
+  background: rgba(28, 20, 14, 0.55);
+  padding: 4px;
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+}
+
+.density-dot {
+  width: 34px;
+  height: 30px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(244, 234, 220, 0.72);
+  font-family: Georgia, serif;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.density-dot.active {
+  background: rgba(245, 238, 226, 0.92);
+  color: #2c2017;
+}
+
+/* Minimal corner whisper during active play */
+.whisper {
+  position: fixed;
+  bottom: 14px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  color: rgba(248, 238, 222, 0.72);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  z-index: 5;
+  transition: opacity 0.4s ease;
+}
+
+.whisper.hidden {
+  opacity: 0;
+}
+
+.whisper-sep {
+  opacity: 0.45;
+}
+
+.player-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.player-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.complete-toast {
+  position: fixed;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 22px;
+  background: rgba(28, 20, 14, 0.78);
+  color: #f6ebda;
+  border-radius: 2px;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  z-index: 12;
+  transition: opacity 0.4s ease;
+}
+
+.complete-toast.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.slip-link {
+  background: none;
+  border: none;
+  color: #e6c07b;
+  font-family: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.slip-link.subtle {
+  color: rgba(244, 234, 220, 0.62);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+
+.slip-link.subtle:hover {
+  color: #f4eadc;
+  text-decoration: underline;
+}
+
+/* Returning player home screen (SOLO / TOGETHER) */
+.home-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 34px 40px;
+  background: rgba(26, 18, 12, 0.62);
+  border: 1px solid rgba(255, 240, 215, 0.16);
+  border-radius: 4px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.56);
+}
+
+.home-greeting {
+  font-size: 1.18rem;
+  letter-spacing: 0.07em;
+  color: rgba(248, 238, 222, 0.92);
+}
+
+.home-choices {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.choice-btn {
+  width: 190px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: rgba(246, 238, 224, 0.92);
+  color: #2c2017;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.choice-btn:hover {
+  transform: translateY(-2px);
+  background: #fbf5ea;
+}
+
+.choice-label {
+  font-family: Georgia, serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.14em;
+  font-weight: 400;
+}
+
+.choice-sub {
+  font-family: Georgia, serif;
+  font-size: 0.78rem;
+  color: rgba(58, 42, 30, 0.72);
+  letter-spacing: 0.03em;
+}
+
+.home-footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* Shared room layout with optional chat sidebar */
+.lobby-layout {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  max-width: 96vw;
+  flex-wrap: wrap;
+}
+
+.lobby-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.agreement-status {
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  color: rgba(248, 238, 222, 0.84);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.agreement-status.hidden,
+.chat-panel.hidden {
+  display: none;
+}
+
+.chat-panel {
+  width: 280px;
+  height: 330px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(24, 17, 12, 0.74);
+  border: 1px solid rgba(255, 240, 215, 0.16);
+  border-radius: 4px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+  overflow: hidden;
+}
+
+.chat-header {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 240, 215, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.chat-title {
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  color: rgba(248, 238, 222, 0.9);
+}
+
+.chat-presence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: rgba(244, 234, 220, 0.72);
+}
+
+.presence-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+}
+
+.presence-dot.online {
+  background: #6ee7b7;
+  box-shadow: 0 0 6px rgba(110, 231, 183, 0.7);
+}
+
+.presence-dot.offline {
+  background: rgba(200, 190, 180, 0.35);
+}
+
+.chat-messages {
+  flex: 1;
+  padding: 10px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-msg {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: rgba(248, 240, 228, 0.92);
+  word-break: break-word;
+}
+
+.chat-msg-author {
+  font-weight: 700;
+  margin-right: 5px;
+}
+
+.chat-form {
+  display: flex;
+  border-top: 1px solid rgba(255, 240, 215, 0.12);
+}
+
+.chat-form input {
+  flex: 1;
+  padding: 9px 11px;
+  background: transparent;
+  border: none;
+  color: #f6ebda;
+  font-family: inherit;
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.chat-form input::placeholder {
+  color: rgba(244, 234, 220, 0.45);
+}
+
+.chat-send {
+  padding: 0 13px;
+  background: rgba(246, 238, 224, 0.12);
+  border: none;
+  color: #f6dfab;
+  font-family: inherit;
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.chat-send:hover {
+  background: rgba(246, 238, 224, 0.22);
+}
+
+.records-card {
+  width: min(440px, 92vw);
+  max-height: 78vh;
+}
+
+.records-list {
+  width: 100%;
+  max-height: 46vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.record-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: rgba(246, 238, 224, 0.08);
+  border: 1px solid rgba(255, 240, 215, 0.12);
+  border-radius: 3px;
+  font-size: 0.8rem;
+  color: rgba(248, 240, 226, 0.9);
+  gap: 12px;
+}
+
+.record-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.record-sub {
+  font-size: 0.72rem;
+  color: rgba(244, 234, 220, 0.62);
+}
+
+.record-time {
+  font-family: "Courier New", monospace;
+  font-size: 0.86rem;
+  color: #f6dfab;
+}
+
+</style>
+<style>
+.game-chat-bubble {
+  position: fixed;
+  right: 18px;
+  bottom: 56px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(28, 19, 13, 0.78);
+  color: #f6dfab;
+  border: 1px solid rgba(255, 240, 215, 0.25);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  backdrop-filter: blur(6px);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.game-chat-bubble:hover { transform: scale(1.06); background: rgba(46, 32, 22, 0.88); }
+.game-chat-bubble.hidden { display: none; }
+.chat-unread-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f59e0b;
+  display: none;
+}
+.game-chat-bubble.has-unread .chat-unread-dot { display: block; }
+.game-chat-drawer {
+  position: fixed;
+  right: 18px;
+  bottom: 110px;
+  width: min(290px, calc(100vw - 36px));
+  height: 310px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(22, 15, 10, 0.86);
+  border: 1px solid rgba(255, 240, 215, 0.18);
+  border-radius: 8px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(8px);
+  z-index: 26;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.game-chat-drawer.hidden {
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  pointer-events: none;
+}
+.game-chat-header {
+  padding: 8px 12px;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: rgba(248, 238, 222, 0.85);
+  border-bottom: 1px solid rgba(255, 240, 215, 0.12);
+}
+.game-chat-body {
+  flex: 1;
+  padding: 8px 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #f6ebda;
+}
+.game-chat-input-row {
+  display: flex;
+  border-top: 1px solid rgba(255, 240, 215, 0.12);
+}
+.game-chat-input-row input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #f6ebda;
+  padding: 9px 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  outline: none;
+}
+.game-chat-input-row button {
+  background: rgba(246, 238, 224, 0.14);
+  border: none;
+  color: #f6dfab;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+</style>
+<style>
+/* Premium UI/UX & Mobile Safe-Area Polish */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.home-card, .slip-card {
+  border: 1px solid rgba(246, 223, 171, 0.22);
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(110, 168, 254, 0.08);
+}
+.choice-btn {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 240, 215, 0.35);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background 0.2s ease;
+}
+.choice-btn:active {
+  transform: scale(0.97);
+}
+.slip-fields input:focus {
+  box-shadow: 0 0 0 3px rgba(230, 192, 123, 0.22);
+  border-color: #c89d54;
+}
+@media (max-width: 768px) {
+  .home-card { padding: 26px 22px; width: min(92vw, 380px); gap: 18px; }
+  .choice-btn { width: 100%; max-width: 300px; padding: 16px 18px; }
+  .table-prints { gap: 16px; max-height: 52vh; overflow-y: auto; padding: 8px 12px; justify-content: center; }
+  .print-card img { width: min(210px, 68vw); height: auto; aspect-ratio: 3 / 2; }
+  .agree-strip { flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .chat-panel { width: min(92vw, 340px); height: 220px; }
+  .top-back-btn { top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
+  .hint-whisper { bottom: max(12px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); padding: 7px 14px; font-size: 0.8rem; }
+  .game-chat-bubble { bottom: max(56px, calc(env(safe-area-inset-bottom) + 46px)); right: max(14px, env(safe-area-inset-right)); }
+}
+</style>
+</head>
+<body>
+  <!-- Full-bleed 90-degree top-down wooden tabletop canvas -->
+  <canvas id="table-canvas"></canvas>
+
+  <!-- Minimal top-left back arrow between screens -->
+  <button type="button" id="top-back-btn" class="top-back-btn hidden" aria-label="Back">←</button>
+
+  <!-- 1. First-time identity setup (shown ONCE, never asked again) -->
+  <div id="identity-overlay" class="overlay hidden">
+    <form id="identity-form" class="slip-card" autocomplete="off">
+      <div class="slip-title">Welcome to the table</div>
+      <div class="slip-fields">
+        <input id="player-name-input" type="text" maxlength="20" placeholder="Your name" required />
+      </div>
+      <button type="submit" class="slip-action">Continue</button>
+    </form>
+  </div>
+
+  <!-- 2. Returning player home: ONLY two clear choices (SOLO / TOGETHER) -->
+  <div id="home-overlay" class="overlay hidden">
+    <div class="home-card">
+      <div class="home-greeting" id="home-greeting">Welcome back</div>
+      <div class="home-choices">
+        <button type="button" id="choose-solo-btn" class="choice-btn">
+          <span class="choice-label">SOLO</span>
+          <span class="choice-sub">Play alone</span>
+        </button>
+        <button type="button" id="choose-together-btn" class="choice-btn">
+          <span class="choice-label">TOGETHER</span>
+          <span class="choice-sub">Enter our shared room</span>
+        </button>
+      </div>
+      <div class="home-footer">
+        <button type="button" id="resume-solo-btn" class="slip-link hidden">Resume solo puzzle</button>
+        <button type="button" id="records-btn" class="slip-link subtle">records</button>
+        <button type="button" id="change-name-btn" class="slip-link subtle">change name</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Puzzle selection (Solo OR Shared Together Room with Chat) -->
+  <div id="choose-overlay" class="overlay hidden">
+    <div class="lobby-layout" id="lobby-layout">
+      <div class="lobby-main">
+        <div class="table-prints">
+          <button class="print-card selected" data-puzzle="starry-night" type="button">
+            <img src="assets/starry-night.jpg" alt="The Starry Night" draggable="false" />
+            <span class="print-caption">The Starry Night</span>
+            <span class="print-votes" id="votes-starry-night"></span>
+          </button>
+          <button class="print-card" data-puzzle="autumn-lake" type="button">
+            <img src="assets/autumn-lake.jpg" alt="Autumn Lake" draggable="false" />
+            <span class="print-caption">Autumn Lake</span>
+            <span class="print-votes" id="votes-autumn-lake"></span>
+          </button>
+        </div>
+        <div class="agree-strip">
+          <button type="button" id="lobby-back-btn" class="slip-link subtle">back</button>
+          <div class="piece-density" id="density-picker">
+            <button type="button" data-cols="6" data-rows="4" class="density-dot active">24</button>
+            <button type="button" data-cols="8" data-rows="6" class="density-dot">48</button>
+            <button type="button" data-cols="12" data-rows="8" class="density-dot">96</button>
+          </div>
+          <button type="button" id="agree-btn" class="slip-action">Start</button>
+        </div>
+        <div id="agreement-status" class="agreement-status hidden"></div>
+      </div>
+
+      <!-- Shared real-time chat (visible ONLY in TOGETHER mode) -->
+      <aside id="shared-chat-panel" class="chat-panel hidden">
+        <div class="chat-header">
+          <span class="chat-title">Our room</span>
+          <div id="chat-presence" class="chat-presence"></div>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-form" autocomplete="off">
+          <input id="chat-input" type="text" maxlength="400" placeholder="Write a message…" />
+          <button type="submit" class="chat-send">Send</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Ultra-quiet diegetic presence whisper (bottom-left during play) -->
+  <div id="presence-whisper" class="whisper hidden">
+    <span id="whisper-room"></span>
+    <span class="whisper-sep">·</span>
+    <span id="whisper-players"></span>
+    <span id="whisper-progress"></span>
+  </div>
+
+  <!-- Discreet unlimited hint button (bottom-right, 3s preview) -->
+  <button type="button" id="hint-btn" class="hint-whisper hidden">Hint</button>
+
+  <!-- Subtle completion whisper with PNG poster download -->
+  <div id="complete-whisper" class="complete-toast hidden">
+    <span id="complete-time-label">Complete</span>
+    <button type="button" id="save-poster-btn" class="slip-link">Save poster</button>
+    <button type="button" id="new-puzzle-btn" class="slip-link">Another picture</button>
+  </div>
+
+  <!-- Minimal saved completion records modal -->
+  <div id="records-overlay" class="overlay hidden">
+    <div class="home-card records-card">
+      <div class="home-greeting">Completion Records</div>
+      <div id="records-list" class="records-list"></div>
+      <button type="button" id="close-records-btn" class="slip-action">Close</button>
+    </div>
+  </div>
+
+  <script>
+'use strict';
+
+// Minimal tabletop boundary environment matching the new 90-degree overhead public/assets/puzzle-room.jpg.
+// All decorative objects are purely visual — only the outer playable wooden frame boundary is enforced.
+const TableEnv = (() => {
+  const WORLD_W = 2560;
+  const WORLD_H = 1440;
+
+  // Inner playable wooden tabletop rectangle (excludes the outer wooden border frame)
+  const TABLE_INNER_NORM = {
+    topY: 0.045,
+    bottomY: 0.955,
+    leftX: 0.028,
+    rightX: 0.972
+  };
+
+  function pointInsideTable(wx, wy) {
+    const nx = wx / WORLD_W + 0.5;
+    const ny = wy / WORLD_H + 0.5;
+    return (
+      ny >= TABLE_INNER_NORM.topY &&
+      ny <= TABLE_INNER_NORM.bottomY &&
+      nx >= TABLE_INNER_NORM.leftX &&
+      nx <= TABLE_INNER_NORM.rightX
+    );
+  }
+
+  // Validate a single piece's full rotated footprint against the outer tabletop boundary only
+  function isPieceValidAt(wx, wy, rot, pieceW, pieceH) {
+    const hw = pieceW * 0.48;
+    const hh = pieceH * 0.48;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+
+    return (
+      pointInsideTable(wx + (-hw * cos - -hh * sin), wy + (-hw * sin + -hh * cos)) &&
+      pointInsideTable(wx + ( hw * cos - -hh * sin), wy + ( hw * sin + -hh * cos)) &&
+      pointInsideTable(wx + ( hw * cos -  hh * sin), wy + ( hw * sin +  hh * cos)) &&
+      pointInsideTable(wx + (-hw * cos -  hh * sin), wy + (-hw * sin +  hh * cos))
+    );
+  }
+
+  function isGroupValidShift(group, dx, dy, pieceW, pieceH) {
+    for (let i = 0; i < group.length; i++) {
+      const p = group[i];
+      if (!isPieceValidAt(p.x + dx, p.y + dy, p.rot, pieceW, pieceH)) return false;
+    }
+    return true;
+  }
+
+  function isGroupValid(group, pieceW, pieceH) {
+    return isGroupValidShift(group, 0, 0, pieceW, pieceH);
+  }
+
+  function findSafeScatterPos(rng, pieceW, pieceH) {
+    const minY = (TABLE_INNER_NORM.topY + 0.08) * WORLD_H - WORLD_H / 2;
+    const maxY = (TABLE_INNER_NORM.bottomY - 0.08) * WORLD_H - WORLD_H / 2;
+    const minX = (TABLE_INNER_NORM.leftX + 0.08) * WORLD_W - WORLD_W / 2;
+    const maxX = (TABLE_INNER_NORM.rightX - 0.08) * WORLD_W - WORLD_W / 2;
+    return {
+      x: minX + rng() * (maxX - minX),
+      y: minY + rng() * (maxY - minY),
+      rot: Math.floor(rng() * 4) * (Math.PI / 2)
+    };
+  }
+
+  return {
+    WORLD_W,
+    WORLD_H,
+    TABLE_INNER_NORM,
+    pointInsideTable,
+    isPieceValidAt,
+    isGroupValidShift,
+    isGroupValid,
+    findSafeScatterPos
+  };
+})();
+
+window.TableEnv = TableEnv;
+
+</script>
+<script>
+'use strict';
+
+class TableNet {
+  constructor(onMessage) {
+    this.onMessage = onMessage;
+    this.ws = null;
+    this.clientId = null;
+    this.connected = false;
+    this.queue = [];
+    this.reconnectTimer = null;
+    this.joinInfo = null;
+  }
+
+  connect() {
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = `${proto}//${location.host}`;
+    this.ws = new WebSocket(url);
+
+    this.ws.onopen = () => {
+      this.connected = true;
+      if (this.joinInfo) {
+        this.ws.send(JSON.stringify({ type: 'join', ...this.joinInfo }));
+      }
+      while (this.queue.length > 0) {
+        this.ws.send(JSON.stringify(this.queue.shift()));
+      }
+    };
+
+    this.ws.onmessage = (ev) => {
+      let msg;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch (_) {
+        return;
+      }
+      if (msg.type === 'welcome') {
+        this.clientId = msg.id;
+      }
+      if (this.onMessage) this.onMessage(msg);
+    };
+
+    this.ws.onclose = () => {
+      this.connected = false;
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => this.connect(), 1500);
+    };
+
+    this.ws.onerror = () => {
+      try { this.ws.close(); } catch (_) {}
+    };
+  }
+
+  send(obj) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(obj));
+    } else {
+      this.queue.push(obj);
+    }
+  }
+
+  join(name, roomId) {
+    this.joinInfo = { name, roomId };
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.send({ type: 'join', name, roomId });
+    } else {
+      this.connect();
+    }
+  }
+}
+
+window.TableNet = TableNet;
+
+</script>
+<script>
+'use strict';
+
+// Deterministic PRNG (Mulberry32) so both players get identical cut geometry
+function createRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Subtle cardboard clack sound synthesized with Web Audio API
+const SnapAudio = {
+  ctx: null,
+  play(isComplete = false) {
+    try {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = this.ctx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isComplete ? 520 : 210, now);
+      osc.frequency.exponentialRampToValueAtTime(isComplete ? 330 : 75, now + 0.065);
+
+      gain.gain.setValueAtTime(isComplete ? 0.16 : 0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (isComplete ? 0.25 : 0.075));
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + (isComplete ? 0.28 : 0.08));
+    } catch (_) {}
+  }
+};
+
+class JigsawPuzzle {
+  constructor() {
+    this.image = null;
+    this.cols = 6;
+    this.rows = 4;
+    this.seed = 12345;
+    this.boardW = 720;
+    this.boardH = 480;
+    this.pieceW = 120;
+    this.pieceH = 120;
+    this.pad = 40;
+    this.pieces = [];
+    this.hEdges = []; // horizontal internal edges (rows-1 x cols)
+    this.vEdges = []; // vertical internal edges (rows x cols-1)
+    this.maxZ = 1;
+  }
+
+  build(image, cols, rows, seed) {
+    this.image = image;
+    this.cols = cols;
+    this.rows = rows;
+    this.seed = seed;
+
+    // Calibrate completed puzzle size to realistic physical scale on the 2560x1440 room tabletop
+    // (~58% of previous size so individual pieces look genuinely small and realistic)
+    const aspect = image.naturalWidth && image.naturalHeight
+      ? image.naturalWidth / image.naturalHeight
+      : 1.5;
+    this.boardW = 420;
+    this.boardH = Math.round(this.boardW / aspect);
+    this.pieceW = this.boardW / cols;
+    this.pieceH = this.boardH / rows;
+    this.pad = Math.ceil(Math.max(this.pieceW, this.pieceH) * 0.36);
+
+    const rng = createRng(seed);
+
+    // Random tab directions (+1 or -1) and slight organic jitter
+    this.hEdges = [];
+    for (let r = 0; r < rows - 1; r++) {
+      const row = [];
+      for (let c = 0; c < cols; c++) {
+        row.push({ dir: rng() < 0.5 ? 1 : -1, off: 0 });
+      }
+      this.hEdges.push(row);
+    }
+
+    this.vEdges = [];
+    for (let r = 0; r < rows; r++) {
+      const row = [];
+      for (let c = 0; c < cols - 1; c++) {
+        row.push({ dir: rng() < 0.5 ? 1 : -1, off: 0 });
+      }
+      this.vEdges.push(row);
+    }
+
+    this.pieces = [];
+    let id = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const homeX = -this.boardW / 2 + (c + 0.5) * this.pieceW;
+        const homeY = -this.boardH / 2 + (r + 0.5) * this.pieceH;
+        const canvas = this._bakePieceCanvas(r, c);
+        this.pieces.push({
+          id,
+          row: r,
+          col: c,
+          homeX,
+          homeY,
+          x: homeX,
+          y: homeY,
+          rot: 0,
+          groupId: id,
+          z: id + 1,
+          canvas
+        });
+        id++;
+      }
+    }
+    this.maxZ = id + 1;
+  }
+
+  _traceEdge(ctx, x0, y0, x1, y1, edge, flip = 1) {
+    if (!edge) {
+      ctx.lineTo(x1, y1);
+      return;
+    }
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len;
+    const uy = dy / len;
+    // Unit normal perpendicular to edge (mirrored identically between neighbors via flip)
+    const nx = -uy * edge.dir * flip;
+    const ny = ux * edge.dir * flip;
+
+    const pt = (t, n) => [
+      x0 + ux * len * t + nx * len * n,
+      y0 + uy * len * t + ny * len * n
+    ];
+
+    // Classic symmetric smooth cubic Bézier jigsaw tab (perfectly mirrored across shared edges)
+    const c = flip === -1 ? 0.5 - (edge.off || 0) : 0.5 + (edge.off || 0);
+    const w = 0.125;     // half base width of neck
+    const h = 0.215;     // tab height
+    const b = 0.145;     // half head width
+
+    const s0 = pt(c - 0.16, 0.0);
+    const c1 = pt(c - 0.10, -0.015);
+    const c2 = pt(c - w * 0.52, h * 0.32);
+    const m1 = pt(c - b, h * 0.72);
+
+    const c3 = pt(c - b * 1.08, h * 1.04);
+    const c4 = pt(c + b * 1.08, h * 1.04);
+    const m2 = pt(c + b, h * 0.72);
+
+    const c5 = pt(c + w * 0.52, h * 0.32);
+    const c6 = pt(c + 0.10, -0.015);
+    const s1 = pt(c + 0.16, 0.0);
+
+    ctx.lineTo(s0[0], s0[1]);
+    ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], m1[0], m1[1]);
+    ctx.bezierCurveTo(c3[0], c3[1], c4[0], c4[1], m2[0], m2[1]);
+    ctx.bezierCurveTo(c5[0], c5[1], c6[0], c6[1], s1[0], s1[1]);
+    ctx.lineTo(x1, y1);
+  }
+
+  _tracePiecePath(ctx, r, c, ox, oy) {
+    const w = this.pieceW;
+    const h = this.pieceH;
+    const topEdge = r > 0 ? this.hEdges[r - 1][c] : null;
+    const rightEdge = c < this.cols - 1 ? this.vEdges[r][c] : null;
+    const bottomEdge = r < this.rows - 1 ? this.hEdges[r][c] : null;
+    const leftEdge = c > 0 ? this.vEdges[r][c - 1] : null;
+
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    // Top: left -> right
+    this._traceEdge(ctx, ox, oy, ox + w, oy, topEdge, 1);
+    // Right: top -> bottom
+    this._traceEdge(ctx, ox + w, oy, ox + w, oy + h, rightEdge, 1);
+    // Bottom: right -> left
+    this._traceEdge(ctx, ox + w, oy + h, ox, oy + h, bottomEdge, -1);
+    // Left: bottom -> top
+    this._traceEdge(ctx, ox, oy + h, ox, oy, leftEdge, -1);
+    ctx.closePath();
+  }
+
+  _bakePieceCanvas(r, c) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const totalW = this.pieceW + this.pad * 2;
+    const totalH = this.pieceH + this.pad * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(totalW * dpr);
+    canvas.height = Math.ceil(totalH * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const ox = this.pad;
+    const oy = this.pad;
+
+    // Flat 2D printed image clipped cleanly to authentic interlocking Bézier shape
+    ctx.save();
+    this._tracePiecePath(ctx, r, c, ox, oy);
+    ctx.clip();
+
+    const imgW = this.image.naturalWidth;
+    const imgH = this.image.naturalHeight;
+    const scaleX = imgW / this.boardW;
+    const scaleY = imgH / this.boardH;
+
+    const sx = (c * this.pieceW - this.pad) * scaleX;
+    const sy = (r * this.pieceH - this.pad) * scaleY;
+    const sw = totalW * scaleX;
+    const sh = totalH * scaleY;
+
+    ctx.drawImage(this.image, sx, sy, sw, sh, 0, 0, totalW, totalH);
+    ctx.restore();
+
+    // Subtle dark walnut-brown cut line (zero gaps, exact geometry preserved)
+    ctx.save();
+    this._tracePiecePath(ctx, r, c, ox, oy);
+    ctx.strokeStyle = 'rgba(42, 28, 18, 0.48)';
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+    ctx.restore();
+
+    return canvas;
+  }
+
+  getGroup(groupId) {
+    return this.pieces.filter((p) => p.groupId === groupId);
+  }
+
+  bringGroupToFront(groupId) {
+    const z = ++this.maxZ;
+    for (const p of this.pieces) {
+      if (p.groupId === groupId) p.z = z;
+    }
+    return z;
+  }
+
+  scatterPieces(rngSeed) {
+    const rng = createRng(rngSeed + 991);
+    const pw = this.pieceW;
+    const ph = this.pieceH;
+    const bw = this.boardW;
+    const bh = this.boardH;
+
+    // Separate border (edge/corner) pieces from interior pieces for comfortable sorting
+    const borderPieces = [];
+    const interiorPieces = [];
+    for (const p of this.pieces) {
+      const isBorder = p.row === 0 || p.row === this.rows - 1 || p.col === 0 || p.col === this.cols - 1;
+      if (isBorder) borderPieces.push(p);
+      else interiorPieces.push(p);
+    }
+
+    // Shuffle both lists deterministically
+    const shuffle = (arr) => {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+    };
+    shuffle(borderPieces);
+    shuffle(interiorPieces);
+
+    const gapX = pw * 1.18;
+    const gapY = ph * 1.18;
+    const placeBand = (list, yStart, yDir) => {
+      const perRow = Math.max(4, Math.min(12, Math.ceil(list.length / 2)));
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        const colIdx = i % perRow;
+        const rowIdx = Math.floor(i / perRow);
+        const totalInRow = Math.min(perRow, list.length - rowIdx * perRow);
+        const rowW = (totalInRow - 1) * gapX;
+        p.targetX = -rowW / 2 + colIdx * gapX + (rng() - 0.5) * pw * 0.16;
+        p.targetY = yStart + yDir * rowIdx * gapY + (rng() - 0.5) * ph * 0.12;
+        p.targetRot = Math.floor(rng() * 4) * (Math.PI / 2);
+        p.z = i + 1;
+      }
+    };
+
+    // Place border pieces cleanly above the puzzle frame, interior pieces cleanly below
+    const topY = -bh / 2 - ph * 1.15;
+    const bottomY = bh / 2 + ph * 1.15;
+    placeBand(borderPieces, topY, -1);
+    placeBand(interiorPieces, bottomY, 1);
+    for (let i = 0; i < interiorPieces.length; i++) {
+      interiorPieces[i].z = borderPieces.length + i + 1;
+    }
+
+    // Clamp every piece safely inside the outer wooden tabletop frame
+    if (window.TableEnv && TableEnv.TABLE_INNER_NORM) {
+      const n = TableEnv.TABLE_INNER_NORM;
+      const minX = (n.leftX + 0.04) * TableEnv.WORLD_W - TableEnv.WORLD_W / 2;
+      const maxX = (n.rightX - 0.04) * TableEnv.WORLD_W - TableEnv.WORLD_W / 2;
+      const minY = (n.topY + 0.04) * TableEnv.WORLD_H - TableEnv.WORLD_H / 2;
+      const maxY = (n.bottomY - 0.04) * TableEnv.WORLD_H - TableEnv.WORLD_H / 2;
+      for (const p of this.pieces) {
+        p.targetX = Math.max(minX, Math.min(maxX, p.targetX));
+        p.targetY = Math.max(minY, Math.min(maxY, p.targetY));
+      }
+    }
+
+    this.maxZ = this.pieces.length + 2;
+  }
+
+  applyServerPieces(serverPieces) {
+    if (!Array.isArray(serverPieces)) return;
+    const byId = new Map(this.pieces.map((p) => [p.id, p]));
+    for (const sp of serverPieces) {
+      const p = byId.get(sp.id);
+      if (p) {
+        p.x = sp.x;
+        p.y = sp.y;
+        p.rot = sp.rot;
+        p.groupId = sp.groupId;
+        p.z = sp.z || p.z;
+        if (p.z > this.maxZ) this.maxZ = p.z;
+      }
+    }
+  }
+
+  exportState() {
+    return this.pieces.map((p) => ({
+      id: p.id,
+      x: Number(p.x.toFixed(2)),
+      y: Number(p.y.toFixed(2)),
+      rot: Number(p.rot.toFixed(4)),
+      groupId: p.groupId,
+      z: p.z
+    }));
+  }
+
+  // Hit test top-most piece under world coordinates (wx, wy)
+  hitTest(wx, wy) {
+    const sorted = [...this.pieces].sort((a, b) => b.z - a.z);
+    for (const p of sorted) {
+      const dx = wx - p.x;
+      const dy = wy - p.y;
+      const cos = Math.cos(-p.rot);
+      const sin = Math.sin(-p.rot);
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      if (Math.abs(lx) <= this.pieceW * 0.54 && Math.abs(ly) <= this.pieceH * 0.54) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  // Rotate a group smoothly around its centroid (step = +/- PI/2)
+  rotateGroup(groupId, deltaAngle) {
+    const group = this.getGroup(groupId);
+    if (group.length === 0) return;
+    let cx = 0, cy = 0;
+    for (const p of group) { cx += p.x; cy += p.y; }
+    cx /= group.length;
+    cy /= group.length;
+
+    const cos = Math.cos(deltaAngle);
+    const sin = Math.sin(deltaAngle);
+    for (const p of group) {
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      p.x = cx + dx * cos - dy * sin;
+      p.y = cy + dx * sin + dy * cos;
+      p.rot = p.rot + deltaAngle;
+    }
+  }
+
+  // Check if dragged group snaps to any neighboring group
+  trySnap(groupId) {
+    const snapDist = Math.min(this.pieceW, this.pieceH) * 0.34;
+    const rotTol = 0.22; // radians (~12.6 deg)
+
+    const normAngle = (a) => {
+      let r = a % (Math.PI * 2);
+      if (r > Math.PI) r -= Math.PI * 2;
+      if (r < -Math.PI) r += Math.PI * 2;
+      return r;
+    };
+
+    const gridMap = new Map();
+    for (const p of this.pieces) {
+      gridMap.set(`${p.row},${p.col}`, p);
+    }
+
+    const dragged = this.getGroup(groupId);
+    for (const p of dragged) {
+      const neighbors = [
+        [p.row - 1, p.col],
+        [p.row + 1, p.col],
+        [p.row, p.col - 1],
+        [p.row, p.col + 1]
+      ];
+      for (const [nr, nc] of neighbors) {
+        const n = gridMap.get(`${nr},${nc}`);
+        if (!n || n.groupId === groupId) continue;
+
+        const dRot = Math.abs(normAngle(p.rot - n.rot));
+        if (dRot > rotTol) continue;
+
+        // Expected vector from neighbor n to piece p in world space using n's rotation
+        const relHomeX = (p.col - n.col) * this.pieceW;
+        const relHomeY = (p.row - n.row) * this.pieceH;
+        const cos = Math.cos(n.rot);
+        const sin = Math.sin(n.rot);
+        const expX = n.x + relHomeX * cos - relHomeY * sin;
+        const expY = n.y + relHomeX * sin + relHomeY * cos;
+
+        const dist = Math.hypot(p.x - expX, p.y - expY);
+        if (dist <= snapDist) {
+          // Snap dragged group into neighbor's group & exact orientation
+          const newGroupId = n.groupId;
+          const shiftX = expX - p.x;
+          const shiftY = expY - p.y;
+          const targetZ = Math.max(n.z, p.z);
+
+          for (const dp of dragged) {
+            dp.x += shiftX;
+            dp.y += shiftY;
+            dp.rot = n.rot;
+            dp.groupId = newGroupId;
+            dp.z = targetZ;
+          }
+
+          const merged = this.getGroup(newGroupId);
+          const complete = merged.length === this.pieces.length;
+          SnapAudio.play(complete);
+          return { snapped: true, newGroupId, merged, complete };
+        }
+      }
+    }
+    return { snapped: false };
+  }
+
+  getProgress() {
+    const groups = new Set(this.pieces.map((p) => p.groupId));
+    return {
+      total: this.pieces.length,
+      groups: groups.size,
+      complete: this.pieces.length > 0 && groups.size === 1
+    };
+  }
+}
+
+window.JigsawPuzzle = JigsawPuzzle;
+
+</script>
+<script>
+'use strict';
+
+class TabletopRenderer {
+  constructor(canvas, puzzle) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.puzzle = puzzle;
+    const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+    this.maxDpr = isMobile ? 1.5 : 2;
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    this.sortedPieces = [];
+    this.zDirty = true;
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+
+    // Camera state (strictly 90-degree top-down orthographic)
+    this.camX = 0;
+    this.camY = 0;
+    this.zoom = 0.85;
+
+    // Natural wood table texture
+    this.woodImg = new Image();
+    this.woodReady = false;
+    this.woodPattern = null;
+    this.woodImg.onload = () => {
+      this.woodReady = true;
+      this.woodPattern = this.ctx.createPattern(this.woodImg, 'repeat');
+    };
+    this.woodImg.src = 'assets/puzzle-room.jpg';
+
+    // Interactive state
+    this.dragGroupId = null;
+    this.remoteCursors = new Map(); // playerId -> { name, color, x, y, targetX, targetY, dragging, lastSeen }
+    this.revealImage = null;
+    this.revealAlpha = 0;
+    this.hintAlpha = 0;
+    this.phase = 'lobby'; // 'lobby' | 'reveal' | 'playing' | 'complete'
+
+    this.resize();
+    this.fitTable(1.0);
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  getMinZoom() {
+    const worldW = window.TableEnv ? TableEnv.WORLD_W : 2560;
+    const worldH = window.TableEnv ? TableEnv.WORLD_H : 1440;
+    // Allow zooming out enough to see the full background image completely
+    return Math.min(this.width / worldW, this.height / worldH);
+  }
+
+  clampCamera() {
+    const worldW = window.TableEnv ? TableEnv.WORLD_W : 2560;
+    const worldH = window.TableEnv ? TableEnv.WORLD_H : 1440;
+    const minZoom = this.getMinZoom();
+    if (this.zoom < minZoom) this.zoom = minZoom;
+    if (this.zoom > 3.2) this.zoom = 3.2;
+
+    const halfViewW = (this.width / 2) / this.zoom;
+    const halfViewH = (this.height / 2) / this.zoom;
+    const maxCamX = Math.max(0, worldW / 2 - halfViewW);
+    const maxCamY = Math.max(0, worldH / 2 - halfViewH);
+    this.camX = Math.max(-maxCamX, Math.min(maxCamX, this.camX));
+    this.camY = Math.max(-maxCamY, Math.min(maxCamY, this.camY));
+  }
+
+  resize() {
+    const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+    this.maxDpr = isMobile ? 1.5 : 2;
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    this.sortedPieces = [];
+    this.zDirty = true;
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+    this.canvas.width = Math.floor(this.width * this.dpr);
+    this.canvas.height = Math.floor(this.height * this.dpr);
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
+    this.clampCamera();
+  }
+
+  screenToWorld(sx, sy) {
+    return {
+      x: (sx - this.width / 2) / this.zoom + this.camX,
+      y: (sy - this.height / 2) / this.zoom + this.camY
+    };
+  }
+
+  worldToScreen(wx, wy) {
+    return {
+      x: (wx - this.camX) * this.zoom + this.width / 2,
+      y: (wy - this.camY) * this.zoom + this.height / 2
+    };
+  }
+
+  fitTable() {
+    this.zoom = this.getMinZoom();
+    this.camX = 0;
+    this.camY = 0;
+    this.clampCamera();
+  }
+
+  zoomAt(screenX, screenY, factor) {
+    const before = this.screenToWorld(screenX, screenY);
+    const minZoom = this.getMinZoom();
+    this.zoom = Math.max(minZoom, Math.min(3.2, this.zoom * factor));
+    const after = this.screenToWorld(screenX, screenY);
+    this.camX += before.x - after.x;
+    this.camY += before.y - after.y;
+    this.clampCamera();
+  }
+
+  _drawWoodSurfaceWorld(ctx) {
+    // Exact puzzle room photograph in unified WORLD coordinates centered at (0, 0).
+    // Moves and zooms 1:1 with every puzzle piece, boundary, and obstacle.
+    const tableW = window.TableEnv ? TableEnv.WORLD_W : 2560;
+    const tableH = window.TableEnv ? TableEnv.WORLD_H : 1440;
+    if (this.woodReady && this.woodImg.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.woodImg, -tableW / 2, -tableH / 2, tableW, tableH);
+    } else {
+      ctx.fillStyle = '#2b1d14';
+      ctx.fillRect(-tableW / 2, -tableH / 2, tableW, tableH);
+    }
+  }
+
+  _drawOverheadLighting(ctx) {
+    // Subtle satin overhead studio sheen & gentle edge falloff (screen-space atmosphere only)
+    const rad = Math.max(this.width, this.height) * 0.78;
+    const sheen = ctx.createRadialGradient(
+      this.width * 0.44, this.height * 0.38, rad * 0.04,
+      this.width * 0.5, this.height * 0.5, rad
+    );
+    sheen.addColorStop(0, 'rgba(255, 240, 212, 0.11)');
+    sheen.addColorStop(0.45, 'rgba(255, 235, 200, 0.02)');
+    sheen.addColorStop(0.75, 'rgba(18, 10, 5, 0.08)');
+    sheen.addColorStop(1, 'rgba(12, 6, 3, 0.34)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, this.width, this.height);
+  }
+
+  _drawHintOverlay(ctx) {
+    if (!this.revealImage || this.hintAlpha <= 0.01) return;
+    const maxW = this.width * 0.62;
+    const maxH = this.height * 0.62;
+    const aspect = (this.revealImage.naturalWidth || 3) / (this.revealImage.naturalHeight || 2);
+    let w = maxW;
+    let h = w / aspect;
+    if (h > maxH) {
+      h = maxH;
+      w = h * aspect;
+    }
+    const x = (this.width - w) / 2;
+    const y = (this.height - h) / 2;
+
+    ctx.save();
+    ctx.globalAlpha = this.hintAlpha;
+    // Soft table dim so the reference print feels calm and focused
+    ctx.fillStyle = 'rgba(16, 10, 6, 0.38)';
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 10;
+    ctx.drawImage(this.revealImage, x, y, w, h);
+
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(248, 238, 222, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  markZDirty() {
+    this.zDirty = true;
+  }
+
+  _drawPuzzleBoundaryGuide(ctx) {
+    // Thin, subtle, transparent outer rectangular guide matching exact final puzzle dimensions.
+    // Completely empty center — no image, no grid, no piece silhouettes.
+    const bw = this.puzzle.boardW;
+    const bh = this.puzzle.boardH;
+    if (!bw || !bh) return;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248, 238, 220, 0.34)';
+    ctx.lineWidth = 1.6 / Math.max(0.5, this.zoom);
+    ctx.setLineDash([8 / Math.max(0.5, this.zoom), 6 / Math.max(0.5, this.zoom)]);
+    ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.restore();
+  }
+
+  _drawPieces(ctx) {
+    if (this.zDirty || this.sortedPieces.length !== this.puzzle.pieces.length) {
+      this.sortedPieces = [...this.puzzle.pieces].sort((a, b) => a.z - b.z);
+      this.zDirty = false;
+    }
+    const pad = this.puzzle.pad;
+    const drawW = this.puzzle.pieceW + pad * 2;
+    const drawH = this.puzzle.pieceH + pad * 2;
+
+    // Ultra-fast flat 2D rendering: zero shadows, zero elevation, zero blur
+    for (let i = 0; i < this.sortedPieces.length; i++) {
+      const p = this.sortedPieces[i];
+      if (!p.canvas) continue;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.drawImage(p.canvas, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+    }
+  }
+
+  _drawRevealImage(ctx) {
+    if (!this.revealImage || this.revealAlpha <= 0.01) return;
+    const bw = this.puzzle.boardW;
+    const bh = this.puzzle.boardH;
+
+    ctx.save();
+    ctx.globalAlpha = this.revealAlpha;
+    ctx.shadowColor = 'rgba(10, 6, 3, 0.62)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 8;
+    ctx.drawImage(this.revealImage, -bw / 2, -bh / 2, bw, bh);
+    ctx.restore();
+  }
+
+  _drawRemoteCursors(ctx) {
+    const now = performance.now();
+    for (const [id, c] of this.remoteCursors.entries()) {
+      if (now - c.lastSeen > 8000) {
+        this.remoteCursors.delete(id);
+        continue;
+      }
+      // Smooth interpolation
+      c.x += (c.targetX - c.x) * 0.22;
+      c.y += (c.targetY - c.y) * 0.22;
+
+      const sp = this.worldToScreen(c.x, c.y);
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+
+      // Subtle glowing presence ring when dragging
+      if (c.dragging) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.strokeStyle = c.color;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.65;
+        ctx.stroke();
+      }
+
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fillStyle = c.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Tiny whispered name
+      ctx.font = '11px Georgia, serif';
+      ctx.fillStyle = 'rgba(248, 240, 226, 0.9)';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 4;
+      ctx.fillText(c.name, 9, 4);
+      ctx.restore();
+    }
+  }
+
+  render() {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(this.dpr, this.dpr);
+
+    // Clear outer void with deep walnut base color
+    ctx.fillStyle = '#2b1d14';
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // UNIFIED WORLD-SPACE CAMERA TRANSFORM:
+    // screenPosition = (worldPosition - cameraPosition) * zoom + screenCenter
+    // Wood tabletop, grain, reveal image, puzzle pieces, and shadows ALL share this exact transform.
+    ctx.save();
+    ctx.translate(this.width / 2, this.height / 2);
+    ctx.scale(this.zoom, this.zoom);
+    ctx.translate(-this.camX, -this.camY);
+
+    this._drawWoodSurfaceWorld(ctx);
+
+    if (this.phase === 'reveal') {
+      this._drawRevealImage(ctx);
+    } else if (this.phase === 'playing' || this.phase === 'complete') {
+      if (this.phase === 'playing') this._drawPuzzleBoundaryGuide(ctx);
+      this._drawPieces(ctx);
+    }
+    ctx.restore();
+
+    // Screen-space atmospheric lighting, remote cursors, and hint overlay
+    this._drawOverheadLighting(ctx);
+    this._drawRemoteCursors(ctx);
+    this._drawHintOverlay(ctx);
+    ctx.restore();
+  }
+}
+
+window.TabletopRenderer = TabletopRenderer;
+
+</script>
+<script>
+'use strict';
+
+(function () {
+  const PUZZLES = window.PUZZLES = {
+    'starry-night': { title: 'The Starry Night', src: 'assets/starry-night.jpg' },
+    'autumn-lake': { title: 'Autumn Lake', src: 'assets/autumn-lake.jpg' }
+  };
+
+  const SOLO_SAVE_KEY = 'tabletop_puzzle_solo_save_v1';
+  const PROFILE_KEY = 'tabletop_puzzle_profile_v1';
+  const RECORDS_KEY = 'tabletop_puzzle_records_v1';
+
+  function formatHMS(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return [h, m, sec].map((v) => String(v).padStart(2, '0')).join(':');
+  }
+
+  function loadRecords() {
+    try {
+      const raw = localStorage.getItem(RECORDS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCompletionRecord() {
+    const names = gameMode === 'coop'
+      ? players.map((p) => p.name).filter(Boolean).join(' & ') || (profile ? profile.name : 'Players')
+      : (profile ? profile.name : 'Player');
+    const modeLabel = gameMode === 'coop' ? 'Together Mode' : 'Solo Mode';
+    const rec = {
+      id: String(Date.now()),
+      names,
+      mode: modeLabel,
+      puzzleId: selectedPuzzle,
+      puzzleTitle: (PUZZLES[selectedPuzzle] && PUZZLES[selectedPuzzle].title) || selectedPuzzle,
+      pieceCount: selectedCols * selectedRows,
+      elapsedSec: Math.floor(elapsedSec),
+      timeStr: formatHMS(elapsedSec),
+      dateStr: new Date().toLocaleDateString()
+    };
+    const records = loadRecords();
+    records.unshift(rec);
+    try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records.slice(0, 60))); } catch (_) {}
+    lastCompletedRecord = rec;
+    completeTimeLabel.textContent = `Complete · ${rec.timeStr}`;
+    return rec;
+  }
+
+  function downloadAchievementPoster(rec) {
+    const img = renderer.revealImage;
+    if (!img || !rec) return;
+    const W = 1200;
+    const H = 900;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+
+    // Warm walnut aesthetic with subtle amber left glow & cool blue night tint on right
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#3e2716');
+    bg.addColorStop(0.5, '#261a14');
+    bg.addColorStop(1, '#181e2c');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle hairline border frame
+    ctx.strokeStyle = 'rgba(246, 223, 171, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(36, 36, W - 72, H - 72);
+
+    // Actual completed puzzle image presented as a slightly tilted printed photograph
+    const maxW = 860;
+    const maxH = 510;
+    const aspect = (img.naturalWidth || 3) / (img.naturalHeight || 2);
+    let dw = maxW;
+    let dh = dw / aspect;
+    if (dh > maxH) {
+      dh = maxH;
+      dw = dh * aspect;
+    }
+
+    ctx.save();
+    ctx.translate(W / 2, 336);
+    ctx.rotate(-0.042); // slight natural -2.4 deg tilt
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetX = 6;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = '#f5eee2';
+    ctx.fillRect(-dw / 2 - 12, -dh / 2 - 12, dw + 24, dh + 24);
+    ctx.shadowColor = 'transparent';
+    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+
+    // Completion time as the largest, most prominent statistic
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f6dfab';
+    ctx.font = 'bold 54px "Courier New", monospace';
+    ctx.fillText(rec.timeStr, W / 2, 682);
+
+    // Actual player name(s)
+    ctx.fillStyle = '#f6ebda';
+    ctx.font = '30px Georgia, serif';
+    ctx.fillText(rec.names, W / 2, 738);
+
+    // Mode, title & exact piece count
+    ctx.fillStyle = 'rgba(246, 235, 218, 0.80)';
+    ctx.font = '18px Georgia, serif';
+    ctx.fillText(`${rec.mode}  ·  ${rec.puzzleTitle}  ·  ${rec.pieceCount} pieces`, W / 2, 778);
+
+    // Discreet completion date
+    ctx.fillStyle = 'rgba(246, 235, 218, 0.50)';
+    ctx.font = '14px Georgia, serif';
+    ctx.fillText(rec.dateStr, W / 2, 814);
+
+    const a = document.createElement('a');
+    a.download = `puzzle-${rec.puzzleId}-${rec.pieceCount}pcs.png`;
+    a.href = c.toDataURL('image/png');
+    a.click();
+  }
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  function saveProfile(name, deviceId) {
+    const profile = {
+      name: name.trim().slice(0, 20),
+      deviceId: deviceId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2))
+    };
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) {}
+    return profile;
+  }
+
+  // DOM references
+  const canvas = document.getElementById('table-canvas');
+
+  const identityOverlay = document.getElementById('identity-overlay');
+  const identityForm = document.getElementById('identity-form');
+  const playerNameInput = document.getElementById('player-name-input');
+
+  const homeOverlay = document.getElementById('home-overlay');
+  const homeGreeting = document.getElementById('home-greeting');
+  const chooseSoloBtn = document.getElementById('choose-solo-btn');
+  const chooseTogetherBtn = document.getElementById('choose-together-btn');
+  const resumeSoloBtn = document.getElementById('resume-solo-btn');
+  const changeNameBtn = document.getElementById('change-name-btn');
+
+  const chooseOverlay = document.getElementById('choose-overlay');
+  const printCards = document.querySelectorAll('.print-card');
+  const densityDots = document.querySelectorAll('.density-dot');
+  const lobbyBackBtn = document.getElementById('lobby-back-btn');
+  const agreeBtn = document.getElementById('agree-btn');
+  const agreementStatus = document.getElementById('agreement-status');
+
+  const sharedChatPanel = document.getElementById('shared-chat-panel');
+  const chatPresence = document.getElementById('chat-presence');
+  const chatMessages = document.getElementById('chat-messages');
+  const chatForm = document.getElementById('chat-form');
+  const chatInput = document.getElementById('chat-input');
+
+  const whisper = document.getElementById('presence-whisper');
+  const whisperRoom = document.getElementById('whisper-room');
+  const whisperPlayers = document.getElementById('whisper-players');
+  const whisperProgress = document.getElementById('whisper-progress');
+
+  const hintBtn = document.getElementById('hint-btn');
+  const topBackBtn = document.getElementById('top-back-btn');
+  const completeToast = document.getElementById('complete-whisper');
+  const completeTimeLabel = document.getElementById('complete-time-label');
+  const savePosterBtn = document.getElementById('save-poster-btn');
+  const newPuzzleBtn = document.getElementById('new-puzzle-btn');
+  const recordsBtn = document.getElementById('records-btn');
+  const recordsOverlay = document.getElementById('records-overlay');
+  const recordsList = document.getElementById('records-list');
+  const closeRecordsBtn = document.getElementById('close-records-btn');
+
+  const puzzle = new JigsawPuzzle();
+  const renderer = new TabletopRenderer(canvas, puzzle);
+
+  const TableAudio = {
+    ctx: null,
+    tone(freqStart, freqEnd, dur, vol) {
+      try {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freqStart, now);
+        osc.frequency.exponentialRampToValueAtTime(freqEnd, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      } catch (_) {}
+    },
+    pickup() { this.tone(180, 260, 0.04, 0.03); },
+    drop() { this.tone(140, 82, 0.045, 0.035); }
+  };
+
+  // App state
+  let profile = loadProfile();
+  let gameMode = 'solo'; // 'solo' | 'coop'
+  let selectedPuzzle = 'starry-night';
+  let selectedCols = 6;
+  let selectedRows = 4;
+  let isReady = false;
+  let players = [];
+  let loadedImages = new Map();
+  let hintActive = false;
+  let hintTimer = null;
+  let elapsedSec = 0;
+  let lastFrameTime = performance.now();
+  let lastCompletedRecord = null;
+
+  // Drag / pan / multi-touch state
+  let draggingGroupId = null;
+  let dragOffset = { x: 0, y: 0 };
+  let isPanning = false;
+  let panStart = { x: 0, y: 0, camX: 0, camY: 0 };
+  let lastCursorSend = 0;
+  let lastMoveSend = 0;
+  const activePointers = new Map();
+  let lastPinchDist = 0;
+  let lastPinchMid = null;
+
+  // Scatter animation
+  let scattering = false;
+  let scatterStart = 0;
+  const SCATTER_DURATION = 950;
+
+  function loadSoloSave() {
+    try {
+      const raw = localStorage.getItem(SOLO_SAVE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveSoloProgress() {
+    if (gameMode !== 'solo') return;
+    if (renderer.phase !== 'playing' && renderer.phase !== 'complete') return;
+    try {
+      localStorage.setItem(SOLO_SAVE_KEY, JSON.stringify({
+        selectedPuzzle,
+        cols: selectedCols,
+        rows: selectedRows,
+        seed: puzzle.seed,
+        phase: renderer.phase,
+        pieces: puzzle.exportState(),
+        savedAt: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  function clearSoloSave() {
+    try { localStorage.removeItem(SOLO_SAVE_KEY); } catch (_) {}
+  }
+
+  function showHome() {
+    identityOverlay.classList.add('hidden');
+    chooseOverlay.classList.add('hidden');
+    completeToast.classList.add('hidden');
+    whisper.classList.add('hidden');
+    hintBtn.classList.add('hidden');
+    topBackBtn.classList.add('hidden');
+    renderer.phase = 'lobby';
+    renderer.fitTable();
+    homeGreeting.textContent = profile ? `Welcome back, ${profile.name}` : 'Welcome back';
+    resumeSoloBtn.classList.toggle('hidden', !loadSoloSave());
+    homeOverlay.classList.remove('hidden');
+  }
+
+  function showIdentity() {
+    homeOverlay.classList.add('hidden');
+    chooseOverlay.classList.add('hidden');
+    playerNameInput.value = profile ? profile.name : '';
+    identityOverlay.classList.remove('hidden');
+    setTimeout(() => playerNameInput.focus(), 50);
+  }
+
+  function loadImage(id) {
+    if (loadedImages.has(id)) return Promise.resolve(loadedImages.get(id));
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        loadedImages.set(id, img);
+        resolve(img);
+      };
+      img.onerror = reject;
+      img.src = PUZZLES[id].src;
+    });
+  }
+
+  function updateHintUI() {
+    const show = renderer.phase === 'playing';
+    hintBtn.classList.toggle('hidden', !show);
+    hintBtn.textContent = 'Hint';
+    hintBtn.disabled = hintActive;
+  }
+
+  function showHintPreview(durationMs = 3000) {
+    if (hintActive) return;
+    hintActive = true;
+    updateHintUI();
+
+    const fadeInStart = performance.now();
+    const fadeIn = (now) => {
+      const t = Math.min(1, (now - fadeInStart) / 220);
+      renderer.hintAlpha = t;
+      if (t < 1 && hintActive) requestAnimationFrame(fadeIn);
+    };
+    requestAnimationFrame(fadeIn);
+
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      const fadeOutStart = performance.now();
+      const fadeOut = (now) => {
+        const t = Math.min(1, (now - fadeOutStart) / 320);
+        renderer.hintAlpha = 1 - t;
+        if (t < 1) requestAnimationFrame(fadeOut);
+        else {
+          renderer.hintAlpha = 0;
+          hintActive = false;
+          updateHintUI();
+        }
+      };
+      requestAnimationFrame(fadeOut);
+    }, durationMs);
+  }
+
+  function renderChatMessages(list) {
+    chatMessages.innerHTML = '';
+    for (const m of list) appendChatMessage(m);
+  }
+
+  function appendChatMessage(m) {
+    const div = document.createElement('div');
+    div.className = 'chat-msg';
+    const author = document.createElement('span');
+    author.className = 'chat-msg-author';
+    author.style.color = m.color || '#f6dfab';
+    author.textContent = m.name + ':';
+    const body = document.createElement('span');
+    body.textContent = m.text;
+    div.appendChild(author);
+    div.appendChild(body);
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function updateWhisper() {
+    if (renderer.phase !== 'playing' && renderer.phase !== 'complete') {
+      whisper.classList.add('hidden');
+      updateHintUI();
+      return;
+    }
+    whisper.classList.remove('hidden');
+    if (gameMode === 'solo') {
+      whisperRoom.textContent = 'SOLO';
+      whisperPlayers.innerHTML = `<span class="player-pill"><span class="player-dot" style="background:#e09f3e"></span>${profile ? profile.name : 'Solo'}</span>`;
+    } else {
+      whisperRoom.textContent = 'TOGETHER';
+      whisperPlayers.innerHTML = players
+        .filter((p) => p.online)
+        .map((p) => `<span class="player-pill"><span class="player-dot" style="background:${p.color}"></span>${p.name}</span>`)
+        .join(' ');
+    }
+    const prog = puzzle.getProgress();
+    whisperProgress.textContent = prog.complete ? ' · complete' : ` · ${prog.groups} left`;
+    updateHintUI();
+  }
+
+  function updateLobbyUI() {
+    const votesStarry = document.getElementById('votes-starry-night');
+    const votesAutumn = document.getElementById('votes-autumn-lake');
+    votesStarry.innerHTML = '';
+    votesAutumn.innerHTML = '';
+
+    printCards.forEach((card) => {
+      card.classList.toggle('selected', card.dataset.puzzle === selectedPuzzle);
+    });
+    densityDots.forEach((dot) => {
+      dot.classList.toggle(
+        'active',
+        Number(dot.dataset.cols) === selectedCols && Number(dot.dataset.rows) === selectedRows
+      );
+    });
+
+    if (gameMode === 'solo') {
+      sharedChatPanel.classList.add('hidden');
+      agreementStatus.classList.add('hidden');
+      agreeBtn.textContent = 'Start';
+      agreeBtn.classList.remove('waiting');
+      return;
+    }
+
+    sharedChatPanel.classList.remove('hidden');
+    agreementStatus.classList.remove('hidden');
+
+    // Online / offline presence
+    chatPresence.innerHTML = players
+      .map((p) => `<span><span class="presence-dot ${p.online ? 'online' : 'offline'}"></span>${p.name}${p.online ? '' : ' (offline)'}</span>`)
+      .join('');
+
+    for (const p of players) {
+      if (!p.online) continue;
+      const dot = document.createElement('span');
+      dot.className = 'vote-dot';
+      dot.style.background = p.color;
+      dot.title = `${p.name}${p.ready ? ' (ready)' : ''}`;
+      if (p.vote === 'starry-night') votesStarry.appendChild(dot);
+      else if (p.vote === 'autumn-lake') votesAutumn.appendChild(dot);
+    }
+
+    const me = profile && players.find((p) => p.deviceId === profile.deviceId);
+    isReady = Boolean(me && me.ready);
+    agreeBtn.textContent = isReady ? 'Ready ✓' : 'READY';
+    agreeBtn.classList.toggle('waiting', isReady);
+
+    const online = players.filter((p) => p.online);
+    if (online.length < 2) {
+      agreementStatus.textContent = 'Waiting for your partner to come online…';
+    } else {
+      const readyCount = online.filter((p) => p.ready).length;
+      const sameVote = online.every((p) => p.vote === selectedPuzzle);
+      const sameSize = online.every((p) => p.cols === selectedCols && p.rows === selectedRows);
+      if (!sameVote || !sameSize) {
+        agreementStatus.textContent = 'Pick the same image and piece count together';
+      } else if (readyCount < online.length) {
+        agreementStatus.textContent = `${readyCount} of ${online.length} ready`;
+      } else {
+        agreementStatus.textContent = 'Starting…';
+      }
+    }
+  }
+
+  async function beginReveal(puzzleId, seed, cols, rows) {
+    selectedPuzzle = puzzleId;
+    selectedCols = cols;
+    selectedRows = rows;
+    renderer.hintAlpha = 0;
+    hintActive = false;
+
+    homeOverlay.classList.add('hidden');
+    chooseOverlay.classList.add('hidden');
+    completeToast.classList.add('hidden');
+    topBackBtn.classList.remove('hidden');
+
+    const img = await loadImage(puzzleId);
+    puzzle.build(img, cols, rows, seed);
+    renderer.revealImage = img;
+    renderer.revealAlpha = 0;
+    renderer.phase = 'reveal';
+    renderer.fitTable(0.66);
+    updateHintUI();
+
+    const fadeStart = performance.now();
+    const fadeTick = (now) => {
+      const t = Math.min(1, (now - fadeStart) / 650);
+      renderer.revealAlpha = t;
+      if (t < 1 && renderer.phase === 'reveal') {
+        requestAnimationFrame(fadeTick);
+      } else if (renderer.phase === 'reveal') {
+        setTimeout(() => {
+          if (renderer.phase !== 'reveal') return;
+          renderer.phase = 'playing';
+          renderer.fitTable(0.56);
+          puzzle.scatterPieces(seed);
+          renderer.markZDirty();
+          scattering = true;
+          scatterStart = performance.now();
+          updateWhisper();
+        }, 1250);
+      }
+    };
+    requestAnimationFrame(fadeTick);
+  }
+
+  // Real-time WebSocket client for permanent shared room
+  const net = new TableNet(async (msg) => {
+    if (gameMode !== 'coop') return;
+
+    if (msg.type === 'room_state') {
+      players = msg.players || [];
+      selectedPuzzle = msg.selectedPuzzle || 'starry-night';
+      selectedCols = msg.cols || 6;
+      selectedRows = msg.rows || 4;
+      if (Array.isArray(msg.messages)) renderChatMessages(msg.messages);
+
+      homeOverlay.classList.add('hidden');
+      topBackBtn.classList.remove('hidden');
+      if (msg.phase === 'lobby') {
+        renderer.phase = 'lobby';
+        chooseOverlay.classList.remove('hidden');
+        completeToast.classList.add('hidden');
+      } else if (msg.phase === 'playing' || msg.phase === 'complete') {
+        chooseOverlay.classList.add('hidden');
+        const img = await loadImage(selectedPuzzle);
+        puzzle.build(img, selectedCols, selectedRows, msg.puzzleSeed || 12345);
+        renderer.revealImage = img;
+        if (msg.pieces) puzzle.applyServerPieces(msg.pieces);
+        renderer.markZDirty();
+        renderer.phase = msg.phase;
+        renderer.fitTable(0.58);
+        if (msg.phase === 'complete') completeToast.classList.remove('hidden');
+      }
+      updateLobbyUI();
+      updateWhisper();
+      return;
+    }
+
+    if (msg.type === 'players_update') {
+      players = msg.players || [];
+      updateLobbyUI();
+      updateWhisper();
+      return;
+    }
+
+    if (msg.type === 'chat_message' && msg.message) {
+      appendChatMessage(msg.message);
+      return;
+    }
+
+    if (msg.type === 'proposal_update') {
+      selectedPuzzle = msg.selectedPuzzle;
+      selectedCols = msg.cols;
+      selectedRows = msg.rows;
+      players = msg.players || players;
+      updateLobbyUI();
+      return;
+    }
+
+    if (msg.type === 'start_reveal') {
+      beginReveal(msg.selectedPuzzle, msg.puzzleSeed, msg.cols, msg.rows);
+      return;
+    }
+
+    if (msg.type === 'hint_used') {
+      showHintPreview(msg.durationMs || 3000);
+      return;
+    }
+
+    if (msg.type === 'pieces_initialized') {
+      if (!scattering && msg.pieces) {
+        puzzle.applyServerPieces(msg.pieces);
+        renderer.markZDirty();
+        updateWhisper();
+      }
+      return;
+    }
+
+    if (msg.type === 'group_moved') {
+      if (!Array.isArray(msg.updates)) return;
+      const byId = new Map(puzzle.pieces.map((p) => [p.id, p]));
+      for (const u of msg.updates) {
+        const p = byId.get(u.id);
+        if (p) {
+          p.x = u.x;
+          p.y = u.y;
+          if (typeof u.rot === 'number') p.rot = u.rot;
+          if (typeof u.z === 'number') {
+            p.z = u.z;
+            if (u.z > puzzle.maxZ) puzzle.maxZ = u.z;
+          }
+        }
+      }
+      renderer.markZDirty();
+      return;
+    }
+
+    if (msg.type === 'groups_merged') {
+      if (!Array.isArray(msg.updates)) return;
+      const byId = new Map(puzzle.pieces.map((p) => [p.id, p]));
+      for (const u of msg.updates) {
+        const p = byId.get(u.id);
+        if (p) {
+          p.x = u.x;
+          p.y = u.y;
+          p.rot = u.rot;
+          p.groupId = u.groupId;
+          if (typeof u.z === 'number') p.z = u.z;
+        }
+      }
+      renderer.markZDirty();
+      updateWhisper();
+      if (msg.complete) {
+        renderer.phase = 'complete';
+        saveCompletionRecord();
+        completeToast.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (msg.type === 'cursor') {
+      let c = renderer.remoteCursors.get(msg.playerId);
+      if (!c) {
+        c = {
+          name: msg.name,
+          color: msg.color,
+          x: msg.x,
+          y: msg.y,
+          targetX: msg.x,
+          targetY: msg.y,
+          dragging: msg.dragging,
+          lastSeen: performance.now()
+        };
+        renderer.remoteCursors.set(msg.playerId, c);
+      } else {
+        c.targetX = msg.x;
+        c.targetY = msg.y;
+        c.dragging = msg.dragging;
+        c.lastSeen = performance.now();
+      }
+    }
+  });
+
+  // Identity setup (asked ONLY once)
+  identityForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = playerNameInput.value.trim();
+    if (!name) return;
+    profile = saveProfile(name, profile ? profile.deviceId : null);
+    showHome();
+  });
+
+  changeNameBtn.addEventListener('click', showIdentity);
+
+  recordsBtn.addEventListener('click', () => {
+    const records = loadRecords();
+    recordsList.innerHTML = '';
+    if (records.length === 0) {
+      recordsList.innerHTML = '<div class="record-sub" style="text-align:center;padding:18px 0;">No completed puzzles yet.</div>';
+    } else {
+      for (const r of records) {
+        const row = document.createElement('div');
+        row.className = 'record-row';
+        row.innerHTML = `<div class="record-meta"><span>${r.puzzleTitle} · ${r.pieceCount} pcs</span><span class="record-sub">${r.names} · ${r.mode} · ${r.dateStr}</span></div><div class="record-time">${r.timeStr}</div>`;
+        recordsList.appendChild(row);
+      }
+    }
+    recordsOverlay.classList.remove('hidden');
+  });
+
+  closeRecordsBtn.addEventListener('click', () => {
+    recordsOverlay.classList.add('hidden');
+  });
+
+  savePosterBtn.addEventListener('click', () => {
+    if (lastCompletedRecord) downloadAchievementPoster(lastCompletedRecord);
+  });
+
+  chooseSoloBtn.addEventListener('click', () => {
+    gameMode = 'solo';
+    homeOverlay.classList.add('hidden');
+    chooseOverlay.classList.remove('hidden');
+    topBackBtn.classList.remove('hidden');
+    renderer.phase = 'lobby';
+    updateLobbyUI();
+    updateWhisper();
+  });
+
+  chooseTogetherBtn.addEventListener('click', () => {
+    gameMode = 'coop';
+    homeOverlay.classList.add('hidden');
+    chooseOverlay.classList.remove('hidden');
+    topBackBtn.classList.remove('hidden');
+    renderer.phase = 'lobby';
+    updateLobbyUI();
+    net.joinInfo = { deviceId: profile.deviceId, name: profile.name };
+    if (net.ws && net.ws.readyState === WebSocket.OPEN) {
+      net.send({ type: 'join', ...net.joinInfo });
+    } else {
+      net.connect();
+    }
+  });
+
+  topBackBtn.addEventListener('click', () => {
+    if (renderer.phase === 'playing' || renderer.phase === 'complete' || renderer.phase === 'reveal') {
+      if (gameMode === 'solo') saveSoloProgress();
+      completeToast.classList.add('hidden');
+      renderer.phase = 'lobby';
+      renderer.fitTable();
+      chooseOverlay.classList.remove('hidden');
+      updateLobbyUI();
+      updateWhisper();
+    } else {
+      showHome();
+    }
+  });
+
+  lobbyBackBtn.addEventListener('click', () => {
+    showHome();
+  });
+
+  resumeSoloBtn.addEventListener('click', async () => {
+    const save = loadSoloSave();
+    if (!save) return;
+    gameMode = 'solo';
+    selectedPuzzle = save.selectedPuzzle || 'starry-night';
+    selectedCols = save.cols || 6;
+    selectedRows = save.rows || 4;
+    homeOverlay.classList.add('hidden');
+    chooseOverlay.classList.add('hidden');
+    topBackBtn.classList.remove('hidden');
+
+    const img = await loadImage(selectedPuzzle);
+    puzzle.build(img, selectedCols, selectedRows, save.seed || 12345);
+    renderer.revealImage = img;
+    if (save.pieces) puzzle.applyServerPieces(save.pieces);
+    renderer.markZDirty();
+    renderer.phase = save.phase || 'playing';
+    renderer.fitTable(0.58);
+    if (renderer.phase === 'complete') completeToast.classList.remove('hidden');
+    updateWhisper();
+  });
+
+  chatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text || gameMode !== 'coop') return;
+    chatInput.value = '';
+    net.send({ type: 'chat_message', text });
+  });
+
+  hintBtn.addEventListener('click', () => {
+    if (renderer.phase !== 'playing' || hintActive) return;
+    if (gameMode === 'solo') showHintPreview(3000);
+    else net.send({ type: 'use_hint' });
+  });
+
+  printCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      const pid = card.dataset.puzzle;
+      selectedPuzzle = pid;
+      if (gameMode === 'coop') {
+        isReady = false;
+        net.send({ type: 'propose_puzzle', puzzleId: pid, cols: selectedCols, rows: selectedRows });
+      } else {
+        updateLobbyUI();
+      }
+    });
+  });
+
+  densityDots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      selectedCols = Number(dot.dataset.cols);
+      selectedRows = Number(dot.dataset.rows);
+      if (gameMode === 'coop') {
+        isReady = false;
+        net.send({ type: 'propose_puzzle', puzzleId: selectedPuzzle, cols: selectedCols, rows: selectedRows });
+      } else {
+        updateLobbyUI();
+      }
+    });
+  });
+
+  agreeBtn.addEventListener('click', () => {
+    if (window.__selectedPuzzleId) selectedPuzzle = window.__selectedPuzzleId;
+    if (window.__selectedCols && window.__selectedRows) {
+      selectedCols = window.__selectedCols;
+      selectedRows = window.__selectedRows;
+    }
+    if (gameMode === 'solo') {
+      clearSoloSave();
+      const seed = Math.floor(Math.random() * 1e9);
+      beginReveal(selectedPuzzle, seed, selectedCols, selectedRows);
+    } else {
+      isReady = !isReady;
+      net.send({
+        type: 'toggle_ready',
+        ready: isReady,
+        puzzleId: selectedPuzzle,
+        cols: selectedCols,
+        rows: selectedRows
+      });
+    }
+  });
+
+  newPuzzleBtn.addEventListener('click', () => {
+    if (gameMode === 'solo') {
+      clearSoloSave();
+      renderer.phase = 'lobby';
+      completeToast.classList.add('hidden');
+      chooseOverlay.classList.remove('hidden');
+      updateLobbyUI();
+      updateWhisper();
+    } else {
+      net.send({ type: 'reset_lobby' });
+    }
+  });
+
+  // Pointer / Multi-Touch / Wheel Interactions
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (renderer.phase !== 'playing' && renderer.phase !== 'complete') return;
+    canvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2) {
+      draggingGroupId = null;
+      renderer.dragGroupId = null;
+      isPanning = false;
+      const pts = Array.from(activePointers.values());
+      lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      lastPinchMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      return;
+    }
+
+    const w = renderer.screenToWorld(e.clientX, e.clientY);
+
+    if (e.button === 2) {
+      const hit = puzzle.hitTest(w.x, w.y);
+      if (hit) {
+        puzzle.rotateGroup(hit.groupId, Math.PI / 2);
+        const grp = puzzle.getGroup(hit.groupId);
+        if (window.TableEnv && !TableEnv.isGroupValid(grp, puzzle.pieceW, puzzle.pieceH)) {
+          puzzle.rotateGroup(hit.groupId, -Math.PI / 2);
+          return;
+        }
+        TableAudio.drop();
+        if (gameMode === 'coop') {
+          net.send({
+            type: 'move_group',
+            groupId: hit.groupId,
+            updates: grp.map((p) => ({ id: p.id, x: p.x, y: p.y, rot: p.rot, z: p.z })),
+            dragging: false
+          });
+        } else {
+          saveSoloProgress();
+        }
+      }
+      return;
+    }
+
+    const hit = puzzle.hitTest(w.x, w.y);
+    if (hit && !scattering) {
+      draggingGroupId = hit.groupId;
+      renderer.dragGroupId = hit.groupId;
+      const z = puzzle.bringGroupToFront(hit.groupId);
+      renderer.markZDirty();
+      dragOffset.x = w.x;
+      dragOffset.y = w.y;
+      TableAudio.pickup();
+
+      if (gameMode === 'coop') {
+        const grp = puzzle.getGroup(hit.groupId);
+        net.send({
+          type: 'move_group',
+          groupId: hit.groupId,
+          updates: grp.map((p) => ({ id: p.id, x: p.x, y: p.y, rot: p.rot, z })),
+          dragging: true
+        });
+      }
+    } else {
+      isPanning = true;
+      panStart = { x: e.clientX, y: e.clientY, camX: renderer.camX, camY: renderer.camY };
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      if (lastPinchDist > 0 && lastPinchMid) {
+        renderer.camX -= (mid.x - lastPinchMid.x) / renderer.zoom;
+        renderer.camY -= (mid.y - lastPinchMid.y) / renderer.zoom;
+        renderer.zoomAt(mid.x, mid.y, dist / lastPinchDist);
+      }
+      lastPinchDist = dist;
+      lastPinchMid = mid;
+      return;
+    }
+
+    const w = renderer.screenToWorld(e.clientX, e.clientY);
+    const now = performance.now();
+
+    if (gameMode === 'coop' && now - lastCursorSend > 40) {
+      lastCursorSend = now;
+      net.send({ type: 'cursor', x: w.x, y: w.y, dragging: draggingGroupId !== null });
+    }
+
+    if (draggingGroupId !== null) {
+      const dx = w.x - dragOffset.x;
+      const dy = w.y - dragOffset.y;
+      dragOffset.x = w.x;
+      dragOffset.y = w.y;
+
+      const grp = puzzle.getGroup(draggingGroupId);
+      let moveX = 0;
+      let moveY = 0;
+      if (window.TableEnv && TableEnv.isGroupValidShift) {
+        if (TableEnv.isGroupValidShift(grp, dx, dy, puzzle.pieceW, puzzle.pieceH)) {
+          moveX = dx;
+          moveY = dy;
+        } else if (TableEnv.isGroupValidShift(grp, dx, 0, puzzle.pieceW, puzzle.pieceH)) {
+          moveX = dx;
+        } else if (TableEnv.isGroupValidShift(grp, 0, dy, puzzle.pieceW, puzzle.pieceH)) {
+          moveY = dy;
+        }
+      } else {
+        moveX = dx;
+        moveY = dy;
+      }
+
+      if (moveX !== 0 || moveY !== 0) {
+        for (const p of grp) {
+          p.x += moveX;
+          p.y += moveY;
+        }
+      }
+
+      if (gameMode === 'coop' && now - lastMoveSend > 24) {
+        lastMoveSend = now;
+        net.send({
+          type: 'move_group',
+          groupId: draggingGroupId,
+          updates: grp.map((p) => ({ id: p.id, x: p.x, y: p.y, rot: p.rot, z: p.z })),
+          dragging: true
+        });
+      }
+      return;
+    }
+
+    if (isPanning) {
+      renderer.camX = panStart.camX - (e.clientX - panStart.x) / renderer.zoom;
+      renderer.camY = panStart.camY - (e.clientY - panStart.y) / renderer.zoom;
+      renderer.clampCamera();
+    }
+  });
+
+  const endDrag = (e) => {
+    if (e && e.pointerId !== undefined) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        lastPinchDist = 0;
+        lastPinchMid = null;
+      }
+    }
+    if (draggingGroupId !== null) {
+      const gid = draggingGroupId;
+      const res = puzzle.trySnap(gid);
+      if (res.snapped) {
+        renderer.markZDirty();
+        if (gameMode === 'coop') {
+          net.send({
+            type: 'merge_groups',
+            newGroupId: res.newGroupId,
+            updates: res.merged.map((p) => ({
+              id: p.id,
+              x: p.x,
+              y: p.y,
+              rot: p.rot,
+              groupId: p.groupId,
+              z: p.z
+            })),
+            complete: res.complete
+          });
+        }
+        updateWhisper();
+        if (res.complete) {
+          renderer.phase = 'complete';
+          saveCompletionRecord();
+          completeToast.classList.remove('hidden');
+        }
+      } else {
+        TableAudio.drop();
+        if (gameMode === 'coop') {
+          const grp = puzzle.getGroup(gid);
+          net.send({
+            type: 'move_group',
+            groupId: gid,
+            updates: grp.map((p) => ({ id: p.id, x: p.x, y: p.y, rot: p.rot, z: p.z })),
+            dragging: false
+          });
+        }
+      }
+      draggingGroupId = null;
+      renderer.dragGroupId = null;
+      if (gameMode === 'solo') saveSoloProgress();
+    }
+    isPanning = false;
+  };
+
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  canvas.addEventListener('wheel', (e) => {
+    if (renderer.phase !== 'playing' && renderer.phase !== 'complete') return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    renderer.zoomAt(e.clientX, e.clientY, factor);
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (draggingGroupId === null) return;
+    const key = e.key.toLowerCase();
+    let delta = 0;
+    if (key === 'r' || key === 'e') delta = Math.PI / 2;
+    else if (key === 'q') delta = -Math.PI / 2;
+    if (delta !== 0) {
+      puzzle.rotateGroup(draggingGroupId, delta);
+      const grp = puzzle.getGroup(draggingGroupId);
+      if (window.TableEnv && !TableEnv.isGroupValid(grp, puzzle.pieceW, puzzle.pieceH)) {
+        puzzle.rotateGroup(draggingGroupId, -delta);
+        return;
+      }
+      if (gameMode === 'coop') {
+        net.send({
+          type: 'move_group',
+          groupId: draggingGroupId,
+          updates: grp.map((p) => ({ id: p.id, x: p.x, y: p.y, rot: p.rot, z: p.z })),
+          dragging: true
+        });
+      }
+    }
+  });
+
+  function frame(now) {
+    const dt = Math.min(0.25, Math.max(0, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+    if (renderer.phase === 'playing' && !scattering) {
+      elapsedSec += dt;
+    }
+
+    if (scattering) {
+      const t = Math.min(1, (now - scatterStart) / SCATTER_DURATION);
+      const ease = 1 - Math.pow(1 - t, 3);
+      for (const p of puzzle.pieces) {
+        p.x = p.homeX + (p.targetX - p.homeX) * ease;
+        p.y = p.homeY + (p.targetY - p.homeY) * ease;
+        p.rot = p.targetRot * ease;
+      }
+      if (t >= 1) {
+        scattering = false;
+        if (gameMode === 'coop') {
+          net.send({ type: 'init_pieces', pieces: puzzle.exportState() });
+        } else {
+          saveSoloProgress();
+        }
+      }
+    }
+
+    renderer.render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Boot: show identity prompt ONLY on first visit, otherwise go straight to SOLO / TOGETHER
+  if (profile && profile.name) {
+    showHome();
+  } else {
+    showIdentity();
+  }
+})();
+
+</script>
+<script>
+(function () {
+  async function syncPuzzleGallery() {
+    try {
+      let res = await fetch('/api/puzzles', { cache: 'no-store' });
+      if (!res.ok) {
+        // Static hosting fallback (Vercel / GitHub Pages / Netlify)
+        res = await fetch('assets/puzzles/puzzle-manifest.json', { cache: 'no-store' });
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.puzzles)) return;
+      const container = document.querySelector('.table-prints');
+      if (!container) return;
+
+      container.innerHTML = '';
+      if (data.puzzles.length === 0) {
+        container.innerHTML = '<div style="color:rgba(248,238,222,0.75);font-family:Georgia,serif;font-size:0.95rem;padding:24px;">No puzzle images in assets/puzzles</div>';
+        return;
+      }
+      data.puzzles.forEach((p, idx) => {
+        if (window.PUZZLES) {
+          window.PUZZLES[p.id] = { title: p.title, src: p.src };
+        }
+        const btn = document.createElement('button');
+        btn.className = 'print-card' + (idx === 0 ? ' selected' : '');
+        btn.dataset.puzzle = p.id;
+        btn.type = 'button';
+        btn.innerHTML = '<img src="' + p.src + '" alt="' + p.title + '" draggable="false" />' +
+                        '<span class="print-caption">' + p.title + '</span>' +
+                        '<span class="print-votes" id="votes-' + p.id + '"></span>';
+        container.appendChild(btn);
+      });
+
+      // Delegated click handler so every dynamically discovered puzzle card is selectable
+      container.onclick = function (e) {
+        const card = e.target.closest('.print-card');
+        if (!card) return;
+        container.querySelectorAll('.print-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        window.__selectedPuzzleId = card.dataset.puzzle;
+      };
+      // Also guarantee density picker buttons (24/48/96) always respond cleanly
+      const dp = document.getElementById('density-picker');
+      if (dp) {
+        dp.onclick = function (e) {
+          const dot = e.target.closest('.density-dot');
+          if (!dot) return;
+          dp.querySelectorAll('.density-dot').forEach(d => d.classList.remove('active'));
+          dot.classList.add('active');
+          window.__selectedCols = Number(dot.dataset.cols);
+          window.__selectedRows = Number(dot.dataset.rows);
+        };
+      }
+      if (data.puzzles[0]) window.__selectedPuzzleId = data.puzzles[0].id;
+    } catch (_) {}
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncPuzzleGallery);
+  } else {
+    syncPuzzleGallery();
+  }
+})();
+</script>
+<button type="button" id="game-chat-bubble" class="game-chat-bubble hidden" aria-label="Chat">
+  💬<span class="chat-unread-dot"></span>
+</button>
+<div id="game-chat-drawer" class="game-chat-drawer hidden">
+  <div class="game-chat-header">Temporary Chat (cleared on exit)</div>
+  <div id="game-chat-body" class="game-chat-body"></div>
+  <form id="game-chat-form" class="game-chat-input-row" autocomplete="off">
+    <input id="game-chat-input" type="text" maxlength="400" placeholder="Message…" />
+    <button type="submit">Send</button>
+  </form>
+</div>
+<script src="firebase-config.js"></script>
+<script>
+(function () {
+  const bubble = document.getElementById('game-chat-bubble');
+  const drawer = document.getElementById('game-chat-drawer');
+  const body = document.getElementById('game-chat-body');
+  const form = document.getElementById('game-chat-form');
+  const input = document.getElementById('game-chat-input');
+  let open = false;
+
+  // Toggle open/close using the exact same circular bubble
+  bubble.addEventListener('click', (e) => {
+    e.stopPropagation();
+    open = !open;
+    drawer.classList.toggle('hidden', !open);
+    if (open) {
+      bubble.classList.remove('has-unread');
+      input.focus();
+    }
+  });
+
+  // Never propagate drags/wheels to the puzzle canvas
+  ['pointerdown','pointermove','wheel'].forEach(ev => {
+    drawer.addEventListener(ev, e => e.stopPropagation());
+    bubble.addEventListener(ev, e => e.stopPropagation());
+  });
+
+  // Ephemeral in-memory messages only (never saved to localStorage/IndexedDB)
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    const line = document.createElement('div');
+    line.textContent = text;
+    body.appendChild(line);
+    body.scrollTop = body.scrollHeight;
+  });
+
+  // Show bubble only while Hint button is visible (i.e. active gameplay)
+  const hintBtn = document.getElementById('hint-btn');
+  if (hintBtn) {
+    const syncVis = () => {
+      const playing = !hintBtn.classList.contains('hidden');
+      bubble.classList.toggle('hidden', !playing);
+      if (!playing) {
+        open = false;
+        drawer.classList.add('hidden');
+        body.innerHTML = ''; // Wipe ephemeral gameplay chat when leaving session
+      }
+    };
+    new MutationObserver(syncVis).observe(hintBtn, { attributes: true, attributeFilter: ['class'] });
+    syncVis();
+  }
+})();
+</script>
+<script>
+// Reliable double-tap (mobile) & double-click (desktop) 90-degree clockwise rotation
+(function () {
+  const canvas = document.getElementById('table-canvas');
+  if (!canvas) return;
+  let lastTapTime = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
+
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const now = performance.now();
+    const dist = Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY);
+    if (now - lastTapTime < 300 && dist < 24) {
+      // Trigger right-click rotation handler at exact tap position
+      canvas.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        button: 2,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType
+      }));
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+      lastTapX = e.clientX;
+      lastTapY = e.clientY;
+    }
+  });
+})();
+</script>
+</body>
+</html>
+
+
+
+
