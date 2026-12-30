@@ -1,17 +1,11 @@
 {
-  "count": 2,
+  "count": 1,
   "puzzles": [
     {
-      "id": "hhh",
-      "filename": "hhh.jpg",
-      "title": "Hhh",
-      "src": "assets/puzzles/hhh.jpg"
-    },
-    {
-      "id": "-",
-      "filename": "ليلة النجوم.jpg",
-      "title": "ليلة النجوم",
-      "src": "assets/puzzles/ليلة النجوم.jpg"
+      "id": "puzzle-1",
+      "filename": "loveu.jpg",
+      "title": "loveu",
+      "src": "assets/puzzles/loveu.jpg"
     }
   ]
 }
