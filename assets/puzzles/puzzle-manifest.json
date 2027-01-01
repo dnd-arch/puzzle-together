@@ -1,5 +1,5 @@
 {
-  "count": 2,
+  "count": 3,
   "puzzles": [
     {
       "id": "loveu",
@@ -12,6 +12,12 @@
       "filename": "loveeeeeeee.jpg",
       "title": "Love",
       "src": "assets/puzzles/loveeeeeeee.jpg"
+    },
+    {
+      "id": "the-kiss",
+      "filename": "the-kiss.webp",
+      "title": "The Kiss",
+      "src": "assets/puzzles/the-kiss.webp"
     }
   ]
 }
